@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CryptoTrend Pro - Sinais e Liquidez</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #0f172a; color: white; margin: 0; padding: 20px; }
+        .container { max-width: 1000px; margin: auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #1e293b; padding-bottom: 10px; }
+        .controls { margin: 20px 0; display: flex; gap: 10px; align-items: center; }
+        select, button { padding: 8px 15px; border-radius: 5px; border: none; cursor: pointer; }
+        button { background: #3b82f6; color: white; font-weight: bold; }
+        button:hover { background: #2563eb; }
+        
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 15px; }
+        .card { background: #1e293b; border-radius: 10px; padding: 15px; border-left: 5px solid #64748b; transition: 0.3s; }
+        .card.bull { border-left-color: #22c55e; }
+        .card.bear { border-left-color: #ef4444; }
+        
+        .symbol { font-size: 1.2em; font-weight: bold; color: #94a3b8; }
+        .price { font-size: 1.3em; color: #f8fafc; margin-left: 10px; }
+        .signal-box { margin-top: 10px; font-size: 0.9em; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 5px; }
+        .signal-buy { color: #4ade80; }
+        .signal-sell { color: #f87171; }
+        .liquidity { font-size: 0.8em; color: #60a5fa; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>CryptoTrend <span style="color: #3b82f6;">Signals</span></h1>
+        <div id="last-update">Última atualização: --:--</div>
+    </div>
+
+    <div class="controls">
+        <label>Intervalo:</label>
+        <select id="update-interval">
+            <option value="1">1 Minuto</option>
+            <option value="5">5 Minutos</option>
+            <option value="15">15 Minutos</option>
+            <option value="30">30 Minutos</option>
+            <option value="60">60 Minutos</option>
+        </select>
+        <button onclick="updateData()">Atualizar Agora</button>
+    </div>
+
+    <div id="crypto-grid" class="grid">
+        <!-- Cards inseridos via JS -->
+    </div>
+</div>
+
+<script>
+    const cryptos = [
+        'BTCUSDT', 'ETHUSDT', 'BNBUSDT', 'XRPUSDT', 'ADAUSDT', 
+        'SOLUSDT', 'DOTUSDT', 'DOGEUSDT', 'AVAXUSDT', 'LINKUSDT', 
+        'MATICUSDT', 'UNIUSDT', 'LTCUSDT', 'BCHUSDT', 'ATOMUSDT', 
+        'XLMUSDT', 'AAVEUSDT', 'FILUSDT', 'NEARUSDT', 'ALGOUSDT'
+    ];
+
+    let timer;
+
+    async function updateData() {
+        const grid = document.getElementById('crypto-grid');
+        grid.innerHTML = '';
+        
+        try {
+            const response = await fetch('https://api.binance.com/api/v3/ticker/24hr');
+            const data = await response.json();
+            const filtered = data.filter(d => cryptos.includes(d.symbol));
+
+            filtered.forEach(coin => {
+                const price = parseFloat(coin.lastPrice);
+                const change = parseFloat(coin.priceChangePercent);
+                const isBull = change >= 0;
+                
+                // Lógica Simulada de Zonas de Liquidez e Sinais (Baseada em Volatilidade)
+                const volatility = Math.abs(change) * 0.01;
+                const entry = isBull ? price * (1 - 0.005) : price * (1 + 0.005);
+                const target = isBull ? price * (1 + 0.02) : price * (1 - 0.02);
+                const stop = isBull ? price * (1 - 0.015) : price * (1 + 0.015);
+
+                const card = document.createElement('div');
+                card.className = `card ${isBull ? 'bull' : 'bear'}`;
+                
+                card.innerHTML = `
+                    <div>
+                        <span class="symbol">${coin.symbol.replace('USDT', '')}</span>
+                        <span class="price">$${price.toLocaleString()}</span>
+                    </div>
+                    <div style="color: ${isBull ? '#22c55e' : '#ef4444'}; font-size: 0.8em;">
+                        ${isBull ? '↑' : '↓'} ${change}% (Tendência de ${isBull ? 'Alta' : 'Baixa'})
+                    </div>
+                    
+                    <div class="signal-box">
+                        <div class="${isBull ? 'signal-buy' : 'signal-sell'}">
+                            <strong>${isBull ? 'PONTO DE COMPRA' : 'ENTRAR VENDIDO'}:</strong> $${entry.toFixed(4)}
+                        </div>
+                        <div><strong>ALVO (SAÍDA):</strong> $${target.toFixed(4)}</div>
+                        <div style="color: #fca5a5;"><strong>STOP LOSS:</strong> $${stop.toFixed(4)}</div>
+                    </div>
+                    
+                    <div class="liquidity">
+                        Zonas de Liquidez: $${(price * 0.99).toFixed(2)} - $${(price * 1.01).toFixed(2)}<br>
+                        Vol. 24h: ${parseFloat(coin.quoteVolume).toLocaleString('en-US', {style: 'currency', currency: 'USD'})}
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+
+            document.getElementById('last-update').innerText = `Última atualização: ${new Date().toLocaleTimeString()}`;
+            sendNotification("CryptoTrend Atualizado", "Os preços e tendências foram atualizados.");
+            
+        } catch (error) {
+            console.error("Erro ao buscar dados:", error);
+        }
+    }
+
+    // Sistema de Notificação
+    function sendNotification(title, body) {
+        if (Notification.permission === "granted") {
+            new Notification(title, { body });
+        }
+    }
+
+    // Gerenciador de Tempo
+    function setTimer() {
+        clearInterval(timer);
+        const mins = document.getElementById('update-interval').value;
+        timer = setInterval(updateData, mins * 60 * 1000);
+    }
+
+    document.getElementById('update-interval').addEventListener('change', setTimer);
+
+    // Inicialização
+    window.onload = () => {
+        if (Notification.permission !== "granted") Notification.requestPermission();
+        updateData();
+        setTimer();
+    };
+</script>
+
+</body>
+</html>
